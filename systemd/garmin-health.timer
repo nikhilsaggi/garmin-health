@@ -2,8 +2,8 @@
 Description=Daily Garmin health sync
 
 [Timer]
-OnCalendar=*-*-* 12:00:00
-# Runs soon after start-up if the PC was off at noon.
+OnCalendar=*-*-* 09:00:00 America/New_York
+# Runs soon after start-up if the PC was off at that time.
 Persistent=true
 RandomizedDelaySec=10min
 

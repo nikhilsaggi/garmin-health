@@ -3,7 +3,7 @@ import { isDate } from "./stats";
 
 const MAX_BYTES = 2_000_000;
 
-async function sameSecret(a: string, b: string): Promise<boolean> {
+export async function sameSecret(a: string, b: string): Promise<boolean> {
   const enc = new TextEncoder();
   const [x, y] = await Promise.all([a, b].map((s) => crypto.subtle.digest("SHA-256", enc.encode(s))));
   return crypto.subtle.timingSafeEqual(x, y);

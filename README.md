@@ -77,6 +77,7 @@ address `https://garmin-health.YOUR-SUBDOMAIN.workers.dev/mcp`, and sign in with
 ### 5. Sync daily (Linux with systemd)
 
 The unit expects the project in `~/garmin-health`; edit the paths if it is elsewhere.
+It runs at 9:00 New York time; change `OnCalendar` in the timer for another time.
 
     mkdir -p ~/.config/systemd/user
     cp systemd/garmin-health.* ~/.config/systemd/user/
@@ -100,13 +101,32 @@ Days uploaded before they ended are marked incomplete and left out of averages.
 
 The connector signs people in through GitHub and accepts one account, set by
 `ALLOWED_GITHUB_ID`. Changing that cuts off existing sessions. The upload token
-can only replace health data; it cannot read it.
+can only replace health data; it cannot read it. The optional widget token can only read
+the widget's four metrics for the last 7 days with data.
 
 ## Dashboard
 
 `dashboard/index.html` is a page for a Claude artifact. It holds no health data: it reads
 the connector named exactly `Garmin health` each time it is opened. To use it, ask Claude
 to publish the file as an artifact that can use that connector.
+
+## iPhone widget
+
+`widget/garmin-widget.js` is a widget for the free [Scriptable](https://scriptable.app) app.
+Small and the rectangular Lock Screen size show training readiness, time asleep, resting
+heart rate and overnight HRV. Medium charts the last 7 days of one of them.
+
+1. Make a token with `openssl rand -hex 32`. From `worker`, run
+   `npx wrangler secret put WIDGET_TOKEN`, paste it, then `npm run deploy`.
+2. In Scriptable, add a script named `Garmin` and paste in the file.
+3. Run it once. Enter the Worker's address and the token, which stay in the iPhone's Keychain.
+4. Add a Scriptable widget to the Home or Lock Screen, edit it, and choose `Garmin`.
+5. For a medium widget, also set **Parameter** to `readiness`, `sleep`, `rhr` or `hrv`.
+   To swipe between charts, add one widget for each and drag them onto each other as a stack.
+
+The date shown is the day the numbers belong to; on the Lock Screen, a caution sign means
+they are not from today. New numbers appear after the daily sync,
+and iOS decides when a widget refreshes. The last reply is kept on the phone for use offline.
 
 ## Add a metric
 

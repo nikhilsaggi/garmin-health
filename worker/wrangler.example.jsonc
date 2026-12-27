@@ -7,7 +7,7 @@
   "workers_dev": true,
   "preview_urls": false,
   // Copy this file to wrangler.jsonc (ignored by git) and fill in your own values.
-  // Secrets (GITHUB_CLIENT_SECRET, INGEST_TOKEN) never go here.
+  // Secrets (GITHUB_CLIENT_SECRET, INGEST_TOKEN, WIDGET_TOKEN) never go here.
   "vars": {
     "PUBLIC_URL": "https://garmin-health.YOUR-SUBDOMAIN.workers.dev",
     "GITHUB_URL": "https://github.com",

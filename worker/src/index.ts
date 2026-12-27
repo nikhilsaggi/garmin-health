@@ -4,6 +4,7 @@ import { env as config } from "cloudflare:workers";
 import { handleAuth, type Props } from "./auth";
 import { ingest } from "./ingest";
 import { buildServer } from "./server";
+import { widget } from "./widget";
 
 const DAY_S = 86_400;
 
@@ -19,7 +20,9 @@ const mcp = {
 
 const pages = {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (new URL(request.url).pathname === "/ingest" && request.method === "POST") return ingest(request, env);
+    const { pathname } = new URL(request.url);
+    if (pathname === "/ingest" && request.method === "POST") return ingest(request, env);
+    if (pathname === "/widget" && request.method === "GET") return widget(request, env);
     return handleAuth(request, env);
   },
 };

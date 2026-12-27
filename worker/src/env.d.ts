@@ -10,6 +10,8 @@ interface Env {
   ALLOWED_GITHUB_ID: string;
   ALLOW_CLIENT_REGISTRATION: string;
   INGEST_TOKEN: string;
+  /** Optional. Without it the widget endpoint refuses everyone. */
+  WIDGET_TOKEN?: string;
 }
 declare namespace Cloudflare {
   interface Env extends globalThis.Env {}

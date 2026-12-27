@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 const PORT = 8797, GH = 8798, BASE = `http://localhost:${PORT}`;
 const state = mkdtempSync(join(tmpdir(), "garmin-e2e-"));
 const envFile = join(state, "test.env");
-const UPLOAD = randomBytes(16).toString("hex");
+const UPLOAD = randomBytes(16).toString("hex"), WIDGET = randomBytes(16).toString("hex");
 let ghUser = 42, ghSecretSeen;
 
 const gh = createServer((req, res) => {
@@ -29,7 +29,7 @@ const gh = createServer((req, res) => {
 
 const vars = {
   PUBLIC_URL: BASE, GITHUB_URL: `http://localhost:${GH}`, GITHUB_API_URL: `http://localhost:${GH}`,
-  GITHUB_CLIENT_ID: "cid", GITHUB_CLIENT_SECRET: "sec", ALLOWED_GITHUB_ID: "42", INGEST_TOKEN: UPLOAD, ALLOW_CLIENT_REGISTRATION: "true",
+  GITHUB_CLIENT_ID: "cid", GITHUB_CLIENT_SECRET: "sec", ALLOWED_GITHUB_ID: "42", INGEST_TOKEN: UPLOAD, WIDGET_TOKEN: WIDGET, ALLOW_CLIENT_REGISTRATION: "true",
 };
 writeFileSync(envFile, Object.entries(vars).map(([k, v]) => `${k}=${v}`).join("\n"));
 const wrangler = "node_modules/.bin/wrangler", config = ["--config", "wrangler.example.jsonc"];
@@ -87,12 +87,21 @@ try {
   assert.equal((await upload({}, "wrong")).status, 401);
   assert.equal((await upload({ since: "2026-01-02", until: "2026-01-01", daily: [], runs: [], laps: [], rides: [] })).status, 400); step("uploads need the token and a valid window");
 
-  const rows = (bb) => ["01", "02", "04"].map((d) => ({ date: `2026-01-${d}`, complete: d === "04" ? 0 : 1, data: { body_battery_high: bb, steps: null } }));
+  const rows = (bb) => ["01", "02", "04"].map((d) => ({ date: `2026-01-${d}`, complete: d === "04" ? 0 : 1, data: { body_battery_high: bb, steps: null, training_readiness: d === "04" ? null : 70 } }));
   const runs = [{ id: "7", date: "2026-01-02", data: { distance_km: 5, duration_s: 1500, avg_hr: 150, start_local: "2026-01-02 08:00", type: "running" } }];
   const body = (bb) => ({ since: "2026-01-01", until: "2026-01-31", daily: rows(bb), runs, laps: [{ run_id: "7", lap: 1, data: { lap: 1, distance_km: 1 } }], rides: [{ id: "9", date: "2026-01-02", data: { distance_km: 20, duration_s: 3600, start_local: "2026-01-02 17:00", type: "cycling" } }] });
   for (const bb of [50, 60]) assert.deepEqual(await (await upload(body(bb))).json(), { daily: 3, runs: 1, laps: 1, rides: 1 });
   const broken = body(99); broken.daily.push(broken.daily[0]);
   assert.notEqual((await upload(broken)).status, 200); step("repeat uploads replace; a failed one changes nothing");
+
+  const glance = (token) => req("/widget", { headers: token ? { authorization: `Bearer ${token}` } : {} });
+  for (const bad of [null, "wrong", UPLOAD]) assert.equal((await glance(bad)).status, 401);
+  assert.equal((await upload(body(60), WIDGET)).status, 401);
+  assert.equal((await rpc(WIDGET, "tools/list")).status, 401);
+  const g = await (await glance(WIDGET)).json();
+  assert.equal(g.date, "2026-01-02"); assert.equal(g.dates.length, 7);
+  assert.deepEqual(g.metrics.training_readiness, [null, null, null, null, null, 70, 70]);
+  assert.deepEqual(Object.keys(g.metrics), ["training_readiness", "sleep_h", "resting_hr", "hrv_last_night"]); step("the widget token reads four metrics and nothing else");
 
   assert.equal((await signIn({ dropCookies: true })).status, 400); step("a forged consent post is refused");
   assert.match((await signIn({ deny: true })).headers.get("location"), /error=access_denied/); step("Deny sends no access");
