@@ -1,0 +1,16 @@
+[Unit]
+Description=Sync Garmin health data and upload it to the connector
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# %h is the home directory of the user whose systemd runs this. Edit if the project is elsewhere.
+WorkingDirectory=%h/garmin-health
+Environment=HOME=%h
+UMask=0077
+# 3 means the sync stopped early but saved something, which should still be uploaded.
+SuccessExitStatus=3
+ExecStart=%h/garmin-health/.venv/bin/python -m garmin_health.sync
+ExecStart=%h/garmin-health/.venv/bin/python -m garmin_health.push
+TimeoutStartSec=30min

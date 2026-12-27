@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Garmin health sync
+
+[Timer]
+OnCalendar=*-*-* 12:00:00
+# Runs soon after start-up if the PC was off at noon.
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "garmin-health",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": false,
+  // Copy this file to wrangler.jsonc (ignored by git) and fill in your own values.
+  // Secrets (GITHUB_CLIENT_SECRET, INGEST_TOKEN) never go here.
+  "vars": {
+    "PUBLIC_URL": "https://garmin-health.YOUR-SUBDOMAIN.workers.dev",
+    "GITHUB_URL": "https://github.com",
+    "GITHUB_API_URL": "https://api.github.com",
+    "GITHUB_CLIENT_ID": "YOUR_GITHUB_OAUTH_CLIENT_ID",
+    "ALLOWED_GITHUB_ID": "YOUR_NUMERIC_GITHUB_ID",
+    "ALLOW_CLIENT_REGISTRATION": "false"
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "garmin-health", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "00000000000000000000000000000000" }]
+}

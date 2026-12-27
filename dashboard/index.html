@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Garmin health</title>
+<meta name="claude:search" content="Personal fitness and recovery dashboard that reads a Garmin connector live. Shows Body Battery, sleep, HRV, resting heart rate, stress, training readiness, training load, VO2 max, fitness age, race predictions and logs of runs with form metrics and of bike rides. Choose 14, 30 or 90 days or all time and compare with the days before. Tabs for overview, recovery, sleep, training, runs and bike rides, under a deep blue header. Also: health tracker, watch stats, running log.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#191919);--ink:light-dark(#191919,#efefef);--mute:light-dark(#5e5e5e,#a6a6a6);--line:light-dark(#dedede,#3a3a3a);
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--wash:light-dark(#e4effc,#1d3047);
+--good:light-dark(#006c10,#3ccc52);--bad:light-dark(#b32425,#ff8a8a);
+--band:#0e3d7e;--bandink:#fff;--bandmute:#c3daf7;--bar:#84b9f3}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,.big{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,5vw,46px);max-width:30ch;text-wrap:balance}
+h3{font:600 16px/1.3 "Red Hat Text",system-ui,sans-serif;margin:0}
+p{margin:0}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.in{max-width:1180px;margin:auto;display:grid;gap:24px}
+.hero{background:var(--band);color:var(--bandink)}
+.hero .mute{color:var(--bandmute)}
+.mute{color:var(--mute);font-size:14px}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.seg{display:inline-flex;border:1px solid currentColor;border-radius:8px;overflow:hidden}
+button{font:600 15px/1 "Red Hat Text",system-ui,sans-serif;min-height:44px;padding:0 14px;border:0;background:none;color:inherit;cursor:pointer}
+.seg button+button{border-left:1px solid currentColor}
+.hero .seg [aria-pressed=true]{background:#fff;color:var(--band)}
+#bar{padding-bottom:0}
+#tabs{display:flex;gap:4px;margin:0 -5px;overflow-x:auto;scrollbar-width:none}
+#tabs button{flex:none;padding:0 12px;color:var(--bandmute);border-bottom:4px solid transparent}
+#tabs [aria-selected=true]{color:#fff;border-color:#fff}
+#tabs button:focus-visible{outline-offset:-3px}
+#overview .hero{padding-top:clamp(20px,3vw,36px)}
+@media(max-width:480px){#range button{padding:0 10px}#tabs{justify-content:space-between;gap:0}#tabs button{font-size:14px;padding:0 5px}}
+@media(max-width:379px){#tabs{margin:0 -3px}#tabs button{font-size:13px;padding:0 3px}}
+#every{display:flex;align-items:center;min-height:46px}
+.plain{border:1px solid currentColor;border-radius:8px}
+:focus-visible{outline:3px solid var(--s2);outline-offset:2px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:18px 12px;margin:0}
+.figs div{display:grid;align-content:start}
+.figs dt{font-size:14px;order:0}.figs dd{margin:0}
+.big{font-size:36px;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:32px 48px}
+figure{margin:0;display:grid;gap:4px;align-content:start}
+figcaption{display:grid;gap:2px}
+.read{font-size:14px;min-height:42px;color:var(--mute)}
+.hero .read{color:var(--bandmute);min-height:26px}
+.read b{color:var(--ink);font-size:17px}.hero .read b{color:#fff}
+svg{display:block;width:100%;touch-action:pan-y;overflow:visible;-webkit-tap-highlight-color:transparent}
+svg:focus,svg:focus-visible{outline:none}
+svg text{font:13px "Red Hat Text",system-ui,sans-serif;fill:var(--mute)}
+.hero svg text{fill:var(--bandmute)}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--mute)}
+.key i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px}.key i.l{height:3px;vertical-align:middle}
+.good{color:var(--good)}.bad{color:var(--bad)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:10px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:13px;color:var(--mute);vertical-align:bottom}
+.name{text-align:left;position:sticky;left:0;background:var(--bg);padding-left:0}
+summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+summary::before{content:"+";width:1.2em}details[open] summary::before{content:"\2212"}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="band hero" id="bar"><div class="in">
+  <div class="top">
+    <p id="fresh" class="mute" role="status">Loading your Garmin data…</p>
+    <div class="seg" id="range" role="group" aria-label="Days shown"><button data-n="14">14 days</button><button data-n="30">30 days</button><button data-n="90">90 days</button><button data-n="all">All time</button></div>
+    <p id="every" hidden>Showing every run</p>
+  </div>
+  <div id="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="t-overview" aria-controls="overview">Overview</button>
+    <button role="tab" id="t-recovery" aria-controls="recovery">Recovery</button>
+    <button role="tab" id="t-sleep" aria-controls="sleep">Sleep</button>
+    <button role="tab" id="t-training" aria-controls="training">Training</button>
+    <button role="tab" id="t-runs" aria-controls="runs">Runs</button>
+    <button role="tab" id="t-bike" aria-controls="bike">Bike</button>
+  </div>
+  <div id="msg" hidden><h1>Garmin health</h1><p id="msgt" style="margin-top:14px"></p><p style="margin-top:14px"><button class="plain" id="retry">Try again</button></p></div>
+</div></header>
+<main id="main" hidden>
+  <div role="tabpanel" id="overview" aria-labelledby="t-overview">
+    <section class="band hero"><div class="in"><dl class="figs" id="figs"></dl><figure id="bb"></figure></div></section>
+    <section class="band"><div class="in">
+      <details id="nums"><summary>Daily numbers</summary><div class="scroll" tabindex="0" role="region" aria-label="Daily numbers"><table id="days"><thead></thead><tbody></tbody></table></div></details></div></section>
+  </div>
+  <section class="band" role="tabpanel" id="recovery" aria-labelledby="t-recovery" hidden><div class="in"><div class="two"><figure id="hrv"></figure><figure id="rhr"></figure><figure id="stress"></figure><figure id="ready"></figure></div></div></section>
+  <section class="band" role="tabpanel" id="sleep" aria-labelledby="t-sleep" hidden><div class="in"><figure id="nights"></figure><figure id="score"></figure></div></section>
+  <section class="band" role="tabpanel" id="training" aria-labelledby="t-training" hidden><div class="in"><div class="two"><figure id="load"></figure><figure id="vo2"></figure><figure id="age"></figure>
+    <div><h3>Predicted race times</h3><p class="mute" id="raceday"></p><dl class="figs" id="race" style="margin-top:10px;grid-template-columns:1fr 1fr"></dl></div></div>
+    <div><h3>Fitness age contributors</h3><dl class="figs" id="ageparts" style="margin-top:10px"></dl></div></div></section>
+  <section class="band" role="tabpanel" id="runs" aria-labelledby="t-runs" hidden><div class="in">
+    <figure id="pace"></figure>
+    <div class="scroll" tabindex="0" role="region" aria-label="Run log"><table id="runlog"><thead></thead><tbody></tbody></table></div>
+    <p><button class="plain" id="morerunlog" hidden></button></p></div></section>
+  <section class="band" role="tabpanel" id="bike" aria-labelledby="t-bike" hidden><div class="in">
+    <div id="bikemsg" hidden><p></p><p style="margin-top:14px"><button class="plain" id="bikeretry">Try again</button></p></div>
+    <div class="in" id="bikebody" style="width:100%"><dl class="figs" id="bikefigs"></dl><figure id="miles"></figure><figure id="speed"></figure>
+    <div class="scroll" tabindex="0" role="region" aria-label="Ride log"><table id="ridelog"><thead></thead><tbody></tbody></table></div>
+    <p><button class="plain" id="moreridelog" hidden></button></p></div></div></section>
+</main>
+<script>
+{
+const SERVER = "Garmin health";
+const METRICS = ["body_battery_high","body_battery_low","body_battery_at_wake","stress_avg","resting_hr","hrv_last_night","hrv_baseline_low","hrv_baseline_high",
+  "training_readiness","sleep_score","sleep_h","sleep_need_h","sleep_deep_h","sleep_rem_h","sleep_light_h","acute_load","chronic_load","vo2max","fitness_age",
+  ...["vigorous_days","vigorous_min","rhr","bmi"].flatMap((k) => [`fitness_age_${k}`, `fitness_age_${k}_target`]),
+  "race_5k_s","race_10k_s","race_half_s","race_marathon_s","steps"];
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2, "0");
+const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const at = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const plus = (s, n) => { const d = at(s); d.setDate(d.getDate() + n); return iso(d); };
+const fmtDay = (s, o = { month: "short", day: "numeric" }) => at(s).toLocaleDateString("en-US", o);
+const longDay = (s) => fmtDay(s, { weekday: "short", month: "short", day: "numeric" });
+const num = (v) => typeof v === "number" && isFinite(v);
+const mean = (xs) => { const v = xs.filter(num); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+const dp = (v, d = 0) => num(v) ? v.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }) : "–";
+const clock = (s) => { if (!num(s)) return "–"; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`; };
+const hm = (h) => { if (!num(h)) return "–"; const t = Math.round(h * 60); return `${Math.floor(t / 60)}h ${pad(t % 60)}m`; };
+const store = { get(k, d) { try { return localStorage.getItem(k) || d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+// Text always goes in as text: connector values are never markup.
+const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k === "class" ? e.className = v : k in e && k !== "style" ? e[k] = v : e.setAttribute(k, v); e.append(...kids.filter((x) => x != null)); return e; };
+const sv = (tag, a = {}, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; return e; };
+
+const S = { days: new Map(), partial: new Set(), runs: [], rides: null, last: null, range: store.get("gh-range", "30"), n: 30, all: {} };
+const MI = 1.609344, FT = 3.28084;
+const charts = [];
+
+const span = (end, n) => Array.from({ length: n }, (_, i) => plus(end, i - n + 1));
+const firstDay = () => [...S.days.keys()].sort()[0];
+const allTime = () => S.range === "all";
+// Bars by day, or by week (from Monday) once there are too many days to tell apart.
+const byWeek = () => S.n > 120;
+function buckets(xs) {
+  if (!byWeek()) return xs.map((d) => [d]);
+  const out = [];
+  for (const d of xs) if (!out.length || at(d).getDay() === 1) out.push([d]); else out.at(-1).push(d);
+  return out;
+}
+const bucketName = (ds) => byWeek() ? `week of ${fmtDay(ds[0])}` : dayNote(ds[0]);
+const val = (d, m) => { const r = S.days.get(d); return r ? r[m] ?? null : null; };
+const settled = (ds) => ds.filter((d) => S.days.has(d) && !S.partial.has(d));
+const avgOf = (ds, m) => mean(settled(ds).map((d) => val(d, m)));
+const enough = (ds, m) => settled(ds).filter((d) => num(val(d, m))).length >= ds.length * .8;
+
+// Difference from the equally long stretch before; none when that stretch is thin.
+function change(m) {
+  if (allTime()) return null;
+  const now = span(S.last, S.n), before = span(plus(S.last, -S.n), S.n);
+  if (!enough(now, m) || !enough(before, m)) return null;
+  return avgOf(now, m) - avgOf(before, m);
+}
+// One word on how this stretch compares with the one before; nothing when there is no fair comparison.
+function changeText(m, better) {
+  const c = change(m);
+  if (c === null) return [];
+  // Within 2% is noise, so it gets no better or worse.
+  const word = Math.abs(c) < .02 * Math.abs(avgOf(span(S.last, S.n), m)) ? "same" : (c > 0) === (better === "higher") ? "better" : "worse";
+  return [", ", el("span", { class: { better: "good", worse: "bad" }[word] || "" }, word)];
+}
+
+/* One chart: title, a line that reads out the pointed-at day, and an SVG drawn at its real width.
+   c: {id,title,h,xs,label(x),rest(),read(i),min,max,ticks,fmt,draw(g,x,y,step),flip} */
+function chart(c) {
+  const fig = $(c.id), read = el("p", { class: "read" }), svg = sv("svg", { tabindex: 0, role: "img" });
+  fig.replaceChildren(el("figcaption", {}, el("h3", {}, c.title), read), svg, ...(c.key ? [el("p", { class: "key" }, ...c.key.map(([col, t, l]) => el("span", {}, el("i", { class: l ? "l" : "", style: `background:${col}` }), t)))] : []));
+  let on = null;
+  const rest = () => read.replaceChildren(...[c.rest()].flat());
+  const paint = () => {
+    const W = svg.clientWidth, H = c.h || 170; if (!W) return;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.height = H + "px"; svg.replaceChildren();
+    const L = c.left || 34, R = 4, T = 8, B = 24, n = c.xs.length, step = (W - L - R) / n;
+    const x = (i) => L + step * (i + .5), y = (v) => { const t = (v - c.min) / (c.max - c.min || 1); return c.flip ? T + t * (H - T - B) : H - B - t * (H - T - B); };
+    const hero = !!fig.closest(".hero"), grid = hero ? "rgba(255,255,255,.22)" : "var(--line)";
+    for (const t of c.ticks) { svg.append(sv("line", { x1: L, x2: W - R, y1: y(t), y2: y(t), stroke: grid }), sv("text", { x: L - 6, y: y(t) + 4, "text-anchor": "end" }, c.fmt ? c.fmt(t) : dp(t, t % 1 ? 1 : 0))); }
+    const k = Math.min(n, Math.max(2, Math.floor((W - L) / 90)));
+    for (let j = 0; j < k; j++) { const i = k < 2 ? 0 : Math.round(j * (n - 1) / (k - 1)); svg.append(sv("text", { x: x(i), y: H - 5, "text-anchor": n < 2 ? "middle" : j === 0 ? "start" : j === k - 1 ? "end" : "middle" }, c.label(c.xs[i]))); }
+    if (on !== null) svg.append(sv("line", { x1: x(on), x2: x(on), y1: T, y2: H - B, stroke: hero ? "#fff" : "var(--ink)", "stroke-width": 1, opacity: .7 }));
+    c.draw(svg, x, y, step, on);
+    svg.onpointermove = svg.onpointerdown = (e) => point(Math.floor((e.clientX - svg.getBoundingClientRect().left - L) / step));
+  };
+  const point = (i) => { i = Math.max(0, Math.min(c.xs.length - 1, i)); if (i === on) return; on = i; read.replaceChildren(...[c.read(i)].flat()); paint(); };
+  const off = () => { on = null; rest(); paint(); };
+  // Keyboard focus marks the latest day in place of an outline; a tap does not.
+  let tapped = false;
+  svg.addEventListener("pointerdown", () => { tapped = true; });
+  svg.onfocus = () => { if (!tapped) point(c.xs.length - 1); };
+  svg.onpointerleave = off; svg.onblur = () => { tapped = false; off(); };
+  svg.onkeydown = (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); point(on === null ? c.xs.length - 1 : on + d); } };
+  svg.setAttribute("aria-label", `${c.title}. Use the arrow keys to read each point.`);
+  rest(); paint(); charts.push({ svg, paint });
+}
+const barPath = (x, w, y0, y1, r) => { r = Math.min(r, w / 2, Math.abs(y0 - y1) / 2); return `M${x} ${y0 - r}V${y1 + r}q0 ${-r} ${r} ${-r}H${x + w - r}q${r} 0 ${r} ${r}V${y0 - r}q0 ${r} ${-r} ${r}H${x + r}q${-r} 0 ${-r} ${-r}Z`; };
+function line(g, x, y, vs, col, on) {
+  let d = "", pen = false;
+  vs.forEach((v, i) => { if (!num(v)) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i)} ${y(v)}`; if (!pen && !num(vs[i + 1])) g.append(sv("circle", { cx: x(i), cy: y(v), r: 2, fill: col })); pen = true; });
+  g.append(sv("path", { d, fill: "none", stroke: col, "stroke-width": 2, "stroke-linejoin": "round" }));
+  if (on !== null && num(vs[on])) g.append(sv("circle", { cx: x(on), cy: y(vs[on]), r: 5, fill: col, stroke: "var(--bg)", "stroke-width": 2 }));
+}
+function scale(vs, pad0 = .1, steps = 3) {
+  const v = vs.filter(num); if (!v.length) return { min: 0, max: 1, ticks: [] };
+  let lo = Math.min(...v), hi = Math.max(...v); const g = (hi - lo || Math.abs(hi) * .1 || 1) * pad0; lo -= g; hi += g;
+  const raw = (hi - lo) / steps, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 5, 10].map((k) => k * p).find((k) => k >= raw), ticks = [];
+  for (let t = Math.ceil(lo / s) * s; t <= hi + 1e-9; t += s) ticks.push(+t.toFixed(6));
+  return { min: lo, max: hi, ticks };
+}
+const b = (t) => el("b", {}, t);
+const dayNote = (d) => longDay(d) + (S.partial.has(d) ? " (so far)" : "");
+
+const PCT = { min: 0, max: 100, ticks: [0, 25, 50, 75, 100] };
+function simple(id, title, m, { better, digits = 0, unit = "", fmt, band, axis } = {}) {
+  const xs = span(S.last, S.n), vs = xs.map((d) => val(d, m)), f = fmt || ((v) => dp(v, digits) + (num(v) ? unit : ""));
+  const lo = band && xs.map((d) => val(d, band[0])), hi = band && xs.map((d) => val(d, band[1]));
+  chart({ id, title, xs, label: fmtDay, ...(axis || scale([...vs, ...(lo || []), ...(hi || [])])),
+    key: band && [["var(--wash)", "Balanced range"]],
+    rest: () => [b(f(avgOf(xs, m))), ` average`, ...changeText(m, better)],
+    read: (i) => [b(f(vs[i])), ` ${dayNote(xs[i])}`, band && num(lo[i]) ? `, balanced range ${dp(lo[i])} to ${dp(hi[i])}` : ""],
+    draw: (g, x, y, step, on) => {
+      if (band) xs.forEach((_, i) => { if (num(lo[i]) && num(hi[i])) g.append(sv("rect", { x: x(i) - step / 2 - .3, width: step + .6, y: y(hi[i]), height: y(lo[i]) - y(hi[i]), fill: "var(--wash)" })); });
+      line(g, x, y, vs, "var(--s1)", on);
+    } });
+}
+
+const marks = () => document.querySelectorAll("#range button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.n === S.range));
+if (!["14", "30", "90", "all"].includes(S.range)) S.range = "30";
+
+function render() {
+  charts.length = 0;
+  S.n = allTime() ? Math.round((at(S.last) - at(firstDay())) / 864e5) + 1 : +S.range;
+  marks();
+  const xs = span(S.last, S.n);
+  const latest = (m) => { for (let i = 0; i < 7; i++) { const d = plus(S.last, -i); if (num(val(d, m))) return [d, val(d, m)]; } return [null, null]; };
+  $("figs").replaceChildren(...[["Body Battery at wake-up", "body_battery_at_wake"], ["Sleep score", "sleep_score"], ["Training readiness", "training_readiness"], ["Resting heart rate", "resting_hr"], ["HRV, ms", "hrv_last_night"], ["Fitness age", "fitness_age", 1]].map(([t, m, digits]) => {
+    const [d, v] = latest(m);
+    return el("div", {}, el("dt", {}, t), el("dd", { class: "big" }, dp(v, digits)), d === S.last ? null : el("dd", { class: "mute" }, d ? fmtDay(d) : "No reading this week"));
+  }));
+
+  // A finished-days average; a day on its own is shown as it stands.
+  const ofBucket = (ds, m) => ds.length === 1 ? val(ds[0], m) : avgOf(ds, m);
+  const bk = buckets(xs), barW = (step) => Math.max(1.5, Math.min(26, step - (step < 6 ? 1 : 2)));
+  chart({ id: "bb", title: byWeek() ? "Body Battery, weekly average" : "Body Battery", h: 230, left: 30, xs: bk, label: (ds) => fmtDay(ds[0]), min: 0, max: 100, ticks: [0, 25, 50, 75, 100],
+    rest: () => [],
+    read: (i) => { const lo = ofBucket(bk[i], "body_battery_low"), hi = ofBucket(bk[i], "body_battery_high"); return [b(num(hi) ? `${dp(lo)} to ${dp(hi)}` : "No reading"), ` ${bucketName(bk[i])}`]; },
+    draw: (g, x, y, step, on) => bk.forEach((ds, i) => {
+      const lo = ofBucket(ds, "body_battery_low"), hi = ofBucket(ds, "body_battery_high"), w = barW(step); if (!num(lo) || !num(hi)) return;
+      g.append(sv("path", { d: barPath(x(i) - w / 2, w, y(lo), Math.min(y(hi), y(lo) - 2), 4), fill: i === on ? "#fff" : "var(--bar)", opacity: ds.length === 1 && S.partial.has(ds[0]) ? .55 : 1 }));
+    }) });
+
+  simple("hrv", "Heart rate variability", "hrv_last_night", { better: "higher", unit: " ms", band: ["hrv_baseline_low", "hrv_baseline_high"] });
+  simple("rhr", "Resting heart rate", "resting_hr", { better: "lower", unit: " bpm" });
+  simple("stress", "Average stress", "stress_avg", { better: "lower", axis: PCT });
+  simple("ready", "Training readiness", "training_readiness", { better: "higher", axis: PCT });
+
+  const parts = [["sleep_deep_h", "Deep", "var(--s1)"], ["sleep_rem_h", "REM", "var(--s2)"], ["sleep_light_h", "Light", "var(--s3)"]];
+  const most = Math.ceil(Math.max(8, ...bk.map((ds) => ofBucket(ds, "sleep_h") || 0)));
+  chart({ id: "nights", title: byWeek() ? "Sleep time, weekly average" : "Sleep time", h: 220, xs: bk, label: (ds) => fmtDay(ds[0]), min: 0, max: most, ticks: [0, 2, 4, 6, 8, 10].filter((t) => t <= most), fmt: (t) => t + "h",
+    key: parts.map((p) => [p[2], p[1]]),
+    rest: () => [b(hm(avgOf(xs, "sleep_h"))), ` average`, ...changeText("sleep_h", "higher"), `, ${hm(avgOf(xs, "sleep_need_h"))} needed`],
+    read: (i) => { const v = (m) => ofBucket(bk[i], m), when = byWeek() ? bucketName(bk[i]) : longDay(bk[i][0]); return num(v("sleep_h")) ? [b(hm(v("sleep_h"))), ` ${when}, score ${dp(v("sleep_score"))}. Deep ${hm(v("sleep_deep_h"))}, REM ${hm(v("sleep_rem_h"))}, light ${hm(v("sleep_light_h"))}`] : [b("No reading"), ` ${when}`]; },
+    draw: (g, x, y, step, on) => bk.forEach((ds, i) => {
+      let base = 0; const w = barW(step);
+      for (const [m, , col] of parts) { const v = ofBucket(ds, m); if (!num(v) || !v) continue; const top = y(base + v), h = y(base) - top; g.append(sv("rect", { x: x(i) - w / 2, width: w, y: top, height: Math.max(.5, h - (step < 6 ? .5 : 2)), rx: Math.min(2, w / 4), fill: col, opacity: on === null || on === i ? 1 : .5 })); base += v; }
+    }) });
+  simple("score", "Sleep score", "sleep_score", { better: "higher", axis: PCT });
+
+  const ac = xs.map((d) => val(d, "acute_load")), ch = xs.map((d) => val(d, "chronic_load")), li = xs.findLastIndex((_, i) => num(ac[i]) && num(ch[i]));
+  chart({ id: "load", title: "Training load", xs, label: fmtDay, ...scale([...ac, ...ch, 0], 0), left: 40, key: [["var(--s1)", "Recent (acute)", 1], ["var(--s2)", "Long-term (chronic)", 1]],
+    rest: () => li < 0 ? [b("No reading")] : [b(dp(ac[li])), ` recent, `, b(dp(ch[li])), ` long-term${xs[li] === S.last ? "" : `, ${fmtDay(xs[li])}`}`],
+    read: (i) => [b(dp(ac[i])), ` recent, `, b(dp(ch[i])), ` long-term, ${dayNote(xs[i])}`],
+    draw: (g, x, y, step, on) => { line(g, x, y, ch, "var(--s2)", on); line(g, x, y, ac, "var(--s1)", on); } });
+  simple("vo2", "VO2 max", "vo2max", { better: "higher", digits: 1 });
+  simple("age", "Fitness age", "fitness_age", { better: "lower", digits: 1 });
+
+  // Garmin gives a target only while it is missed, so a met one is the last it gave.
+  const [ad] = latest("fitness_age"), known = [...S.days.keys()].sort().reverse();
+  $("ageparts").replaceChildren(...[["Vigorous days a week", "vigorous_days"], ["Vigorous minutes a week", "vigorous_min"], ["Resting heart rate", "rhr"], ["BMI", "bmi"]].map(([t, k]) => {
+    const m = "fitness_age_" + k, v = ad && val(ad, m), miss = ad && val(ad, m + "_target"), day = known.find((d) => num(val(d, m + "_target"))), was = day ? val(day, m + "_target") : null;
+    const met = !num(miss) && num(v) && num(was) && k !== "bmi" && (k === "rhr" ? v <= was : v >= was), show = (x) => dp(x, x % 1 ? 1 : 0);
+    return el("div", {}, el("dt", {}, t), el("dd", { class: "big" }, num(v) ? show(v) : "–"), el("dd", { class: "mute" }, num(miss) ? el("span", { class: "bad" }, `target ${show(miss)}`) : met ? el("span", { class: "good" }, `target ${show(was)}, met`) : num(v) ? "no target" : ""));
+  }));
+
+  const [rd] = latest("race_5k_s");
+  $("raceday").textContent = !rd ? "No recent estimate" : rd === S.last ? "" : fmtDay(rd);
+  $("race").replaceChildren(...[["5K", "race_5k_s"], ["10K", "race_10k_s"], ["Half marathon", "race_half_s"], ["Marathon", "race_marathon_s"]].map(([t, m]) => {
+    const v = rd && val(rd, m), from = !rd ? null : allTime() ? xs.find((d) => num(val(d, m))) : plus(rd, -S.n), was = from && val(from, m), c2 = num(v) && num(was) ? v - was : null;
+    return el("div", {}, el("dt", {}, t), el("dd", { class: "big" }, clock(v)), el("dd", { class: "mute" }, c2 === null || Math.round(c2) === 0 ? "" : `${clock(Math.abs(c2))} ${c2 < 0 ? "faster" : "slower"}`));
+  }));
+  renderRuns();
+  renderBike(xs, bk, barW);
+  const cols = [["Peak", "body_battery_high"], ["Low", "body_battery_low"], ["Sleep", "sleep_h", 1], ["Score", "sleep_score"], ["Ready", "training_readiness"], ["HRV", "hrv_last_night"], ["Resting HR", "resting_hr"], ["Stress", "stress_avg"], ["Load", "acute_load"], ["Steps", "steps"]];
+  $("days").tHead.replaceChildren(el("tr", {}, el("th", { class: "name" }, "Day"), ...cols.map((k) => el("th", {}, k[0]))));
+  $("days").tBodies[0].replaceChildren(...[...xs].reverse().filter((d) => S.days.has(d)).map((d) => el("tr", {}, el("td", { class: "name" }, fmtDay(d) + (S.partial.has(d) ? " *" : "")), ...cols.map((k) => el("td", {}, dp(val(d, k[1]), k[2]))))));
+}
+
+// A log table: newest six, with a button for the rest.
+function log(id, first, rows, cols, noun) {
+  const more = $("more" + id), shown = S.all[id] ? rows : rows.slice(-6);
+  $(id).tHead.replaceChildren(el("tr", {}, el("th", { class: "name" }, first), ...cols.map((c) => el("th", {}, c[0]))));
+  $(id).tBodies[0].replaceChildren(...[...shown].reverse().map((r) => el("tr", {}, el("td", { class: "name" }, fmtDay(r.day)), ...cols.map((c) => el("td", {}, c[1](r))))));
+  more.hidden = rows.length <= 6;
+  more.textContent = S.all[id] ? `Show recent ${noun} only` : `Show all ${rows.length} ${noun}`;
+  more.onclick = () => { S.all[id] = !S.all[id]; log(id, first, rows, cols, noun); };
+}
+const miles = (r) => num(r.distance_km) ? r.distance_km / MI : null;
+const pace = (r) => num(r.pace_s_per_km) ? r.pace_s_per_km * MI : null;
+
+function renderRuns() {
+  const rs = S.runs;
+  $("runlog").hidden = !rs.length;
+  if (!rs.length) { $("morerunlog").hidden = true; $("pace").replaceChildren(el("p", {}, "No runs yet. They appear here after the next sync.")); return; }
+  const ps = rs.map(pace), sc = scale(ps, .15), end = rs.length - 1, gap = sc.max - sc.min > 300 ? 120 : 60;
+  sc.ticks = []; for (let t = Math.ceil(sc.min / gap) * gap; t <= sc.max; t += gap) sc.ticks.push(t);
+  const say = (i) => `${dp(miles(rs[i]), 1)} mi at ${dp(rs[i].avg_hr)} bpm`;
+  chart({ id: "pace", title: "Pace", xs: rs, label: (r) => fmtDay(r.day), ...sc, flip: true, left: 46, fmt: clock,
+    rest: () => [b(`${clock(ps[end])} /mi`), ` ${longDay(rs[end].day)}: ${say(end)}`],
+    read: (i) => [b(`${clock(ps[i])} /mi`), ` ${longDay(rs[i].day)}: ${say(i)}`],
+    draw: (g, x, y, step, on) => ps.forEach((v, i) => { if (num(v)) g.append(sv("circle", { cx: x(i), cy: y(v), r: i === on ? 7 : 5, fill: "var(--s1)", stroke: "var(--bg)", "stroke-width": 2 })); }) });
+  log("runlog", "Run", rs, [["Distance, mi", (r) => dp(miles(r), 1)], ["Pace /mi", (r) => clock(pace(r))], ["Heart rate", (r) => dp(r.avg_hr)], ["Cadence", (r) => dp(r.cadence_spm)], ["Stride, cm", (r) => dp(r.stride_length_cm)], ["Contact, ms", (r) => dp(r.ground_contact_ms)], ["Bounce, cm", (r) => dp(r.vertical_oscillation_cm, 1)], ["Power, W", (r) => dp(r.power_w)], ["Load", (r) => dp(r.training_load)]], "runs");
+}
+
+function renderBike(xs, bk, barW) {
+  $("bikemsg").hidden = !S.bikeError; $("bikebody").hidden = !!S.bikeError;
+  if (S.bikeError) { $("bikemsg").firstChild.textContent = S.bikeError; return; }
+  const sum = (rs, f) => rs.reduce((t, r) => t + (num(f(r)) ? f(r) : 0), 0);
+  const inside = (ds) => S.rides.filter((r) => r.day >= ds[0] && r.day <= ds.at(-1));
+  // Speed is total distance over total moving time, so a long ride counts for more than a short hop.
+  const stats = (rs) => { const h = sum(rs, (r) => r.duration_s) / 3600, m = sum(rs, miles); return { rides: rs.length, mi: m, h, ft: sum(rs, (r) => r.elevation_gain_m) * FT, mph: h ? m / h : null }; };
+  const before = span(plus(S.last, -S.n), S.n), now = stats(inside(xs)), was = !allTime() && before[0] >= firstDay() ? stats(inside(before)) : null;
+  const fig = (t, v, k, d) => el("div", {}, el("dt", {}, t), el("dd", { class: "big" }, v), el("dd", { class: "mute" }, was && num(was[k]) ? `was ${k === "h" ? hm(was.h) : dp(was[k], d)}` : ""));
+  $("bikefigs").replaceChildren(fig("Rides", dp(now.rides), "rides"), fig("Miles", dp(now.mi, 1), "mi", 1), fig("Moving time", hm(now.h), "h"), fig("Average speed, mph", dp(now.mph, 1), "mph", 1), fig("Climbing, ft", dp(now.ft), "ft"));
+
+  const per = bk.map((ds) => inside(ds)), dm = per.map((rs) => sum(rs, miles)), sc = scale([0, ...dm], .06, 4);
+  chart({ id: "miles", title: byWeek() ? "Miles per week" : "Miles", h: 220, xs: bk, label: (ds) => fmtDay(ds[0]), ...sc, min: 0, ticks: sc.ticks.filter((t) => t >= 0),
+    rest: () => { const rs = inside(xs), n = new Set(rs.map((r) => r.day)).size, top = Math.max(0, ...rs.map((r) => miles(r) || 0)); return n ? [b(`${n} of ${xs.length}`), ` days, longest ${dp(top, 1)} mi`] : ["No rides in these days."]; },
+    read: (i) => { const when = byWeek() ? bucketName(bk[i]) : longDay(bk[i][0]); return per[i].length ? [b(`${dp(dm[i], 1)} mi`), ` ${when}, ${per[i].length === 1 ? "1 ride" : per[i].length + " rides"}, ${hm(sum(per[i], (r) => r.duration_s) / 3600)} moving`] : [b("No rides"), ` ${when}`]; },
+    draw: (g, x, y, step, on) => dm.forEach((v, i) => { if (!v) return; const w = barW(step); g.append(sv("path", { d: barPath(x(i) - w / 2, w, y(0), Math.min(y(v), y(0) - 2), 4), fill: "var(--s1)", opacity: on === null || on === i ? 1 : .5 })); }) });
+
+  // Same columns as the miles chart, so the two line up; in a weekly column a dot sits at its own weekday.
+  const fast = per.map((rs) => rs.filter((r) => num(r.speed_kmh))), mph = (r) => r.speed_kmh / MI, all = fast.flat();
+  const shift = (r) => byWeek() ? ((at(r.day).getDay() + 6) % 7 - 3) / 7 : 0;
+  if (all.length) chart({ id: "speed", title: "Moving speed", xs: bk, label: (ds) => fmtDay(ds[0]), ...scale(all.map(mph), .15, 6),
+    rest: () => [b(`${dp(now.mph, 1)} mph`), " average"],
+    read: (i) => { const rs = fast[i], when = byWeek() ? bucketName(bk[i]) : longDay(bk[i][0]); return !rs.length ? [b("No rides"), ` ${when}`] : [b(`${dp(stats(rs).mph, 1)} mph`), ` ${when}: ${rs.length > 1 ? `${rs.length} rides, ` : ""}${dp(sum(rs, miles), 1)} mi${rs.length > 1 ? "" : ` at ${dp(rs[0].avg_hr)} bpm`}`]; },
+    draw: (g, x, y, step, on) => fast.forEach((rs, i) => rs.forEach((r) => g.append(sv("circle", { cx: x(i) + shift(r) * step, cy: y(mph(r)), r: Math.min(14, 2.5 + Math.sqrt(miles(r) || 0) * 1.2), fill: "var(--s1)", opacity: on === null || on === i ? .85 : .35, stroke: "var(--bg)", "stroke-width": 1 })))) });
+  else $("speed").replaceChildren();
+  $("ridelog").parentElement.hidden = !S.rides.length;
+  log("ridelog", "Ride", S.rides, [["Distance, mi", (r) => dp(miles(r), 1)], ["Moving", (r) => clock(r.duration_s)], ["Speed, mph", (r) => dp(num(r.speed_kmh) ? r.speed_kmh / MI : null, 1)], ["Heart rate", (r) => dp(r.avg_hr)], ["Climb, ft", (r) => dp(num(r.elevation_gain_m) ? r.elevation_gain_m * FT : null)], ["Calories", (r) => dp(r.calories)], ["Load", (r) => dp(r.training_load)], ["Body Battery", (r) => dp(r.body_battery_change)]], "rides");
+}
+
+// Tabs. The open one is in the address, so it survives a reload and can be linked.
+const TABS = [...$("tabs").children].map((t) => t.getAttribute("aria-controls"));
+function show(focus) {
+  const id = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview";
+  for (const t of TABS) { const tab = $("t-" + t), on = t === id; tab.setAttribute("aria-selected", on); tab.tabIndex = on ? 0 : -1; $(t).hidden = !on; if (on && focus) tab.focus(); }
+  $("range").hidden = id === "runs"; $("every").hidden = id !== "runs"; // the run charts always show every run
+  charts.forEach((c) => c.paint());
+}
+const go = (id, focus) => { if (location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id); show(focus); };
+$("tabs").onclick = (e) => { const id = e.target.getAttribute("aria-controls"); if (id) { go(id); scrollTo(0, 0); } };
+$("tabs").onkeydown = (e) => { const i = TABS.indexOf(document.activeElement.getAttribute("aria-controls")), j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key]; if (i >= 0 && j !== undefined) { e.preventDefault(); go(TABS[(j + TABS.length) % TABS.length], true); } };
+addEventListener("hashchange", () => show());
+
+const FIX = {
+  server_not_connected: `This page reads a connector named “${SERVER}”. Check in Claude's connector settings that it is connected and has exactly that name.`,
+  needs_reauth: `Reconnect “${SERVER}” in Claude's connector settings, then try again.`,
+  selection_required: `You have more than one connector named “${SERVER}”. Choose one when Claude asks, then try again.`,
+  approval_required: "Claude needs your permission to read your Garmin data. Press Try again and allow it.",
+  consent_required: "Claude needs your permission to read your Garmin data. Press Try again and allow it.",
+  not_in_manifest: `Reading “${SERVER}” is turned off for this page. Allow it in the page's connector permissions, then try again.`,
+  blocked_by_policy: "A tool this page needs is turned off for this connector. Turn it on in Claude's connector settings.",
+  server_unavailable: "The Garmin connector did not answer. Try again in a minute.",
+  rate_limited: "Too many requests just now. Wait a minute, then try again.",
+};
+FIX.server_not_found = FIX.server_not_connected;
+const DENIED = ["needs_reauth", "server_not_connected", "server_not_found", "selection_required", "approval_required", "consent_required", "not_in_manifest", "blocked_by_policy", "user_changed"];
+function fail(e) {
+  const text = FIX[e?.code] || (e?.code === "held_export" && e.message) || (e?.code === "tool_error" ? "The connector could not answer this request." : "Your Garmin data could not be loaded.");
+  if (S.last && !DENIED.includes(e?.code)) { $("fresh").textContent = `Could not refresh. ${text}`; return; }
+  S.last = null; S.days.clear(); S.runs = []; S.rides = null; charts.length = 0;
+  for (const id of ["figs", "bb", "hrv", "rhr", "stress", "ready", "nights", "score", "load", "vo2", "age", "ageparts", "race", "pace", "bikefigs", "miles", "speed"]) $(id).replaceChildren();
+  for (const id of ["runlog", "ridelog", "days"]) $(id).tBodies[0].replaceChildren();
+  $("main").hidden = true; $("fresh").textContent = "Not loaded";
+  $("msg").hidden = false; $("msgt").textContent = text;
+}
+
+let busy = false, loaded = 0;
+async function load(refresh) {
+  if (busy) return; busy = true;
+  $("fresh").textContent = "Loading your Garmin data…";
+  try {
+    const mcp = await window.claude?.use("mcp");
+    if (!mcp) throw { code: "held_export", message: "Open this page in Claude, signed in as its owner, to see your data." };
+    const today = iso(new Date()), opt = { cache: refresh ? { refresh: true } : { staleTime: 300000, gcTime: 3600000 } };
+    const call = async (tool, input) => {
+      const go = () => mcp.callTool(SERVER, tool, input, opt);
+      const r = await go().catch(async (e) => { if (!e?.retryable) throw e; await new Promise((ok) => setTimeout(ok, Math.min(e.retryAfterMs || 1500, 20000) + Math.random() * 500)); return go(); });
+      return typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload;
+    };
+    // Everything on file, in stretches the connector accepts. One call after another, so a first visit asks once.
+    const history = async (tool, first, extra = {}) => {
+      let out = null;
+      for (let from = first || today; from <= today; from = plus(from, 700)) {
+        const end = plus(from, 699), t = await call(tool, { start: from, end: end < today ? end : today, ...extra });
+        if (!out) out = t; else { out.rows.push(...t.rows); out.incomplete_days?.push(...(t.incomplete_days || [])); }
+      }
+      return out;
+    };
+    const cover = await call("data_coverage", {});
+    const daily = await history("daily_metrics", cover.daily?.first, { metrics: METRICS, by: "day" });
+    const runs = await history("list_runs", cover.runs?.first);
+    // Rides came later than the rest: if they fail, only the Bike tab says so.
+    let rides = null; S.bikeError = "";
+    try { rides = await history("list_rides", cover.rides?.first); }
+    catch (e) { console.error("rides", e?.code || e); S.bikeError = ["approval_required", "consent_required", "not_in_manifest"].includes(e?.code) ? "Claude needs your permission to read your bike rides. Press Try again and allow it." : `Your rides could not be loaded. If this keeps happening, disconnect and reconnect “${SERVER}” in Claude's connector settings so Claude picks up its new ride tool.`; }
+    const rows = (t) => t.rows.map((r) => Object.fromEntries(t.columns.map((c, i) => [c, r[i]])));
+    S.days = new Map(rows(daily).map((r) => [r.date, r])); S.partial = new Set(daily.incomplete_days);
+    const dated = (t) => rows(t).map((r) => ({ ...r, day: String(r.start_local).slice(0, 10) })).sort((p, q) => p.start_local < q.start_local ? -1 : 1);
+    S.runs = dated(runs); S.rides = rides ? dated(rides) : [];
+    S.last = [...S.days.keys()].sort().at(-1) || null;
+    if (!S.last) throw { code: "held_export", message: "The connector works but holds no recent days yet. They appear after the next sync." };
+    loaded = Date.now();
+    $("msg").hidden = true; $("main").hidden = false;
+    render();
+    const up = cover.uploaded_at ? new Date(cover.uploaded_at) : null, old = up && Date.now() - up > 2 * 864e5;
+    $("fresh").textContent = up ? `Watch data uploaded ${up.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${old ? ". That is over two days ago, so check that your PC is syncing." : ""}` : `Latest day: ${longDay(S.last)}`;
+  } catch (e) { console.error(e?.code || e); fail(e); } finally { busy = false; }
+}
+
+$("range").onclick = (e) => { const n = e.target.dataset?.n; if (n) { S.range = n; store.set("gh-range", n); marks(); if (S.last) render(); } };
+$("retry").onclick = $("bikeretry").onclick = () => load(true);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && loaded && Date.now() - loaded > 36e5) load(); });
+let width = 0;
+const ro = new ResizeObserver(() => { if (innerWidth !== width) { width = innerWidth; charts.forEach((c) => c.paint()); } });
+ro.observe(document.body);
+marks();
+show();
+load();
+}
+</script>
+</body>
+</html>

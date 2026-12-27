@@ -1,0 +1,21 @@
+# Private data and credentials
+data/
+*.db
+*.db-*
+.env
+.env.*
+.dev.vars*
+worker/wrangler.jsonc
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Worker
+node_modules/
+.wrangler/
